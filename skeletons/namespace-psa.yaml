@@ -1,0 +1,12 @@
+# Pod Security Admission: gắn label lên namespace
+# CLI: kubectl label ns myns pod-security.kubernetes.io/enforce=restricted
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: myns
+  labels:
+    pod-security.kubernetes.io/enforce: restricted      # chặn thật
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/warn: restricted         # cảnh báo khi apply
+    pod-security.kubernetes.io/audit: restricted        # ghi audit log
+# Mức: privileged < baseline < restricted. Workload đã chạy KHÔNG bị kill, chỉ pod mới bị chặn.

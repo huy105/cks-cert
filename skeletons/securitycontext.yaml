@@ -1,25 +1,36 @@
+# Pod đạt Pod Security Standard "restricted" (dùng làm khuôn sửa workload vi phạm)
 apiVersion: v1
 kind: Pod
 metadata:
   name: secure-pod
 spec:
-  securityContext:
-    runAsUser: 1000
-    runAsGroup: 3000
-    fsGroup: 2000
+  automountServiceAccountToken: false     # không cần gọi API thì tắt
+  securityContext:                        # cấp Pod
+    runAsNonRoot: true
+    runAsUser: 10001
+    runAsGroup: 10001
+    fsGroup: 10001
+    seccompProfile:
+      type: RuntimeDefault                # hoặc Localhost + localhostProfile: profiles/x.json
   containers:
   - name: main
     image: busybox:1.36
     command: ["sh", "-c", "sleep 3600"]
-    securityContext:
+    securityContext:                      # cấp container
       allowPrivilegeEscalation: false
       readOnlyRootFilesystem: true
+      privileged: false
       capabilities:
-        drop:
-        - ALL
+        drop: ["ALL"]
+        # add: ["NET_BIND_SERVICE"]       # chỉ add lại đúng cái app cần
+      # AppArmor (K8s 1.30+); profile phải đã load trên node
+      # appArmorProfile:
+      #   type: Localhost
+      #   localhostProfile: k8s-deny-write
     volumeMounts:
-    - name: tmp
-      mountPath: /tmp
+    - {name: tmp, mountPath: /tmp}        # readOnlyRootFilesystem thì cần emptyDir cho chỗ ghi
   volumes:
-  - name: tmp
-    emptyDir: {}
+  - {name: tmp, emptyDir: {}}
+  # runtimeClassName: gvisor              # sandbox runtime (xem runtimeclass.yaml)
+  # Annotation AppArmor kiểu cũ (vẫn có thể ra trong đề):
+  #   metadata.annotations: container.apparmor.security.beta.kubernetes.io/main: localhost/k8s-deny-write

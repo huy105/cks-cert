@@ -1,38 +1,59 @@
+# 1) default-deny toàn namespace (làm đầu tiên, rồi mới allow từng luồng)
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: my-netpol
-  namespace: default
+  name: default-deny-all
+  namespace: myns
+spec:
+  podSelector: {}            # {} = mọi pod trong namespace
+  policyTypes: [Ingress, Egress]
+---
+# 2) allow ingress + egress cụ thể
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-frontend-to-backend
+  namespace: myns
 spec:
   podSelector:
-    matchLabels:
-      app: my-app
-  policyTypes:
-  - Ingress
-  - Egress
+    matchLabels: {app: backend}
+  policyTypes: [Ingress, Egress]   # thiếu Egress ở đây thì block egress bên dưới KHÔNG có tác dụng
   ingress:
   - from:
-    # WARNING: these two selectors in the SAME from block = AND (must match both)
-    # If you want OR, put them in separate from blocks
-    - namespaceSelector:
-        matchLabels:
-          name: trusted
+    # 2 item riêng (2 dấu "-") = OR
     - podSelector:
-        matchLabels:
-          role: frontend
+        matchLabels: {app: frontend}
+    - namespaceSelector:
+        matchLabels: {kubernetes.io/metadata.name: prod}
+    # 1 item chứa cả 2 selector (không có "-" thứ 2) = AND:
+    # - namespaceSelector: {matchLabels: {env: prod}}
+    #   podSelector: {matchLabels: {app: frontend}}
     ports:
-    - protocol: TCP
-      port: 80
+    - {protocol: TCP, port: 8080}
   egress:
   - to:
     - podSelector:
-        matchLabels:
-          role: db
+        matchLabels: {app: database}
     ports:
-    - protocol: TCP
-      port: 5432
-  # NEVER forget DNS egress — without this, service name resolution breaks silently
-  - to: []
+    - {protocol: TCP, port: 5432}
+  # LUÔN mở DNS khi có egress rule
+  - to:
+    - namespaceSelector: {}
     ports:
-    - protocol: UDP
-      port: 53
+    - {protocol: UDP, port: 53}
+    - {protocol: TCP, port: 53}
+---
+# 3) chặn cloud metadata endpoint, cho phép mọi thứ khác
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: deny-metadata-access
+  namespace: myns
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+  - to:
+    - ipBlock:
+        cidr: 0.0.0.0/0
+        except: [169.254.169.254/32]

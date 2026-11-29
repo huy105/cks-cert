@@ -1,0 +1,18 @@
+#include <tunables/global>
+
+# Lưu /etc/apparmor.d/k8s-deny-write trên NODE chạy pod.
+# Tên profile (sau chữ "profile") phải khớp localhostProfile trong pod.
+profile k8s-deny-write flags=(attach_disconnected) {
+  #include <abstractions/base>
+
+  file,                 # cho phép file ops mặc định
+  deny /tmp/** w,       # mỗi dòng kết thúc bằng dấu phẩy
+  deny /etc/** w,
+  network inet tcp,
+  # deny network inet stream,   # chặn hẳn TCP
+}
+
+# Load:   apparmor_parser -q /etc/apparmor.d/k8s-deny-write
+# Xem:    aa-status | grep k8s-deny-write
+# Pod:    securityContext.appArmorProfile: {type: Localhost, localhostProfile: k8s-deny-write}
+# Verify: kubectl exec <pod> -- touch /tmp/x   -> Permission denied

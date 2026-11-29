@@ -1,24 +1,35 @@
-# Namespace-scoped: Role + RoleBinding
-# Gotcha: create the ServiceAccount BEFORE the RoleBinding, or can-i returns "no" and you'll think the Role is wrong
+# Namespace-scoped: Role + RoleBinding (least-privilege, tránh wildcard "*")
+# Tạo ServiceAccount TRƯỚC RoleBinding, kiểm tra bằng: kubectl auth can-i <verb> <res> --as=... -n myns
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
   name: pod-reader
-  namespace: default
+  namespace: myns
 rules:
 - apiGroups: [""]
   resources: ["pods"]
-  verbs: ["get", "watch", "list"]
+  verbs: ["get", "list", "watch"]
+- apiGroups: [""]
+  resources: ["pods/log"]            # subresource khai riêng
+  verbs: ["get"]
+- apiGroups: ["apps"]
+  resources: ["deployments"]
+  resourceNames: ["my-deploy"]       # giới hạn đúng 1 object
+  verbs: ["get", "update"]
+# Chặn exec/attach: chỉ cần KHÔNG cấp "create" cho pods/exec, pods/attach, pods/portforward
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
   name: read-pods
-  namespace: default
+  namespace: myns
 subjects:
 - kind: User
   name: jane
   apiGroup: rbac.authorization.k8s.io
+- kind: ServiceAccount
+  name: myapp-sa
+  namespace: myns
 roleRef:
   kind: Role
   name: pod-reader

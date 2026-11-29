@@ -1,0 +1,33 @@
+# /etc/kubernetes/admission/admission-config.yaml
+# kube-apiserver: --enable-admission-plugins=NodeRestriction,ImagePolicyWebhook
+#                 --admission-control-config-file=/etc/kubernetes/admission/admission-config.yaml
+# + hostPath volume/volumeMount cho /etc/kubernetes/admission
+apiVersion: apiserver.config.k8s.io/v1
+kind: AdmissionConfiguration
+plugins:
+- name: ImagePolicyWebhook
+  configuration:
+    imagePolicy:
+      kubeConfigFile: /etc/kubernetes/admission/kubeconf.yaml
+      allowTTL: 50
+      denyTTL: 50
+      retryBackoff: 500
+      defaultAllow: false        # fail-closed: webhook không trả lời thì DENY
+---
+# /etc/kubernetes/admission/kubeconf.yaml
+apiVersion: v1
+kind: Config
+clusters:
+- name: image-checker
+  cluster:
+    certificate-authority: /etc/kubernetes/admission/webhook-ca.crt
+    server: https://image-checker.example.svc:1323/image_policy
+users:
+- name: api-server
+  user:
+    client-certificate: /etc/kubernetes/admission/apiserver-client.crt
+    client-key: /etc/kubernetes/admission/apiserver-client.key
+contexts:
+- name: image-checker
+  context: {cluster: image-checker, user: api-server}
+current-context: image-checker

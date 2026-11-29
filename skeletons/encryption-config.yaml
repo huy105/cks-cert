@@ -1,0 +1,14 @@
+# /etc/kubernetes/enc/enc.yaml  (key: head -c 32 /dev/urandom | base64)
+# kube-apiserver: --encryption-provider-config=/etc/kubernetes/enc/enc.yaml + hostPath volume/volumeMount
+apiVersion: apiserver.config.k8s.io/v1
+kind: EncryptionConfiguration
+resources:
+- resources: ["secrets"]
+  providers:
+  - aescbc:                      # provider ĐẦU TIÊN dùng để mã hoá khi ghi
+      keys:
+      - name: key1
+        secret: BASE64_32_BYTE_KEY
+  - identity: {}                 # cuối: để đọc được dữ liệu cũ chưa mã hoá
+# Verify: etcdctl get /registry/secrets/<ns>/<name> -> thấy tiền tố k8s:enc:aescbc:v1:key1
+# Mã hoá lại secret cũ: kubectl get secrets -A -o json | kubectl replace -f -

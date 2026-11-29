@@ -1,0 +1,10 @@
+# mTLS STRICT cho cả namespace (đặt trong istio-system thì áp toàn mesh)
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: default
+  namespace: myns
+spec:
+  mtls:
+    mode: STRICT        # PERMISSIVE = nhận cả plaintext + mTLS
+# Verify: pod KHÔNG có sidecar curl tới service trong ns phải bị từ chối

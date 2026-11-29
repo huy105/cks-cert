@@ -7,15 +7,6 @@ metadata:
 spec:
   containers:
   - name: main
-    image: nginx:1.27
+    image: nginx:1.27          # pin tag cụ thể, không dùng :latest
     ports:
     - containerPort: 80
-    resources:
-      # Don't skip these — HPA won't work without requests,
-      # and OOMKill hits with no warning if you skip limits
-      requests:
-        memory: "64Mi"
-        cpu: "250m"
-      limits:
-        memory: "128Mi"
-        cpu: "500m"

@@ -1,7 +1,7 @@
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:
-  name: NAME
+  name: no-latest-tag
 spec:
   failurePolicy: Fail
   matchConstraints:
@@ -11,17 +11,19 @@ spec:
       operations: ["CREATE", "UPDATE"]
       resources: ["deployments"]
   validations:
-  - expression: "object.spec.replicas <= 10"
-    message: "replica count must be 10 or fewer"
+  - expression: "object.spec.template.spec.containers.all(c, !c.image.endsWith(':latest'))"
+    message: "không dùng tag :latest"
+  - expression: "object.spec.replicas <= 5"
+    message: "tối đa 5 replicas"
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding
 metadata:
-  name: NAME-binding
+  name: no-latest-tag-binding
 spec:
-  policyName: NAME
-  validationActions: ["Deny"]
+  policyName: no-latest-tag
+  validationActions: ["Deny"]          # Warn / Audit cũng được
   matchResources:
     namespaceSelector:
       matchLabels:
-        environment: production
+        kubernetes.io/metadata.name: myns

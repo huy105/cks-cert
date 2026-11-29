@@ -1,0 +1,48 @@
+# ConstraintTemplate = logic Rego ("class"); Constraint = áp dụng ("instance")
+apiVersion: templates.gatekeeper.sh/v1
+kind: ConstraintTemplate
+metadata:
+  name: k8sallowedrepos
+spec:
+  crd:
+    spec:
+      names: {kind: K8sAllowedRepos}      # kind của Constraint = đúng tên này
+      validation:
+        openAPIV3Schema:
+          type: object
+          properties:
+            repos: {type: array, items: {type: string}}
+  targets:
+  - target: admission.k8s.gatekeeper.sh
+    rego: |
+      package k8sallowedrepos
+
+      violation[{"msg": msg}] {
+        container := input.review.object.spec.containers[_]
+        not startswith_any(container.image, input.parameters.repos)
+        msg := sprintf("image '%v' không thuộc repo cho phép", [container.image])
+      }
+
+      violation[{"msg": msg}] {
+        container := input.review.object.spec.initContainers[_]
+        not startswith_any(container.image, input.parameters.repos)
+        msg := sprintf("initContainer image '%v' không thuộc repo cho phép", [container.image])
+      }
+
+      startswith_any(str, prefixes) {
+        startswith(str, prefixes[_])
+      }
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sAllowedRepos
+metadata:
+  name: repo-is-internal
+spec:
+  enforcementAction: deny                 # dryrun = chỉ ghi vào status.violations
+  match:
+    kinds:
+    - {apiGroups: [""], kinds: ["Pod"]}
+    namespaces: ["myns"]
+  parameters:
+    repos: ["registry.k8s.io/", "myregistry.internal/"]
+# Chặn tag :latest: rego dùng  endswith(container.image, ":latest")

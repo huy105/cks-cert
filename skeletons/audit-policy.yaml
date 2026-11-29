@@ -1,0 +1,27 @@
+# /etc/kubernetes/audit-policy.yaml
+# Rule khớp từ trên xuống, dừng ở rule đầu tiên -> rule cụ thể trước, catch-all cuối.
+# Level: None < Metadata < Request < RequestResponse
+apiVersion: audit.k8s.io/v1
+kind: Policy
+omitStages: ["RequestReceived"]
+rules:
+- level: None
+  users: ["system:kube-proxy"]
+  verbs: ["watch"]
+- level: Metadata                 # secrets/configmaps: KHÔNG log body (tránh lộ secret)
+  resources:
+  - group: ""
+    resources: ["secrets", "configmaps"]
+- level: RequestResponse
+  resources:
+  - group: ""
+    resources: ["pods"]
+  namespaces: ["prod"]
+  verbs: ["create", "update", "patch", "delete"]
+- level: Request
+  resources:
+  - group: "apps"
+    resources: ["deployments"]
+- level: Metadata                 # catch-all
+# kube-apiserver cần: --audit-policy-file, --audit-log-path, --audit-log-maxage/maxbackup/maxsize
+# + hostPath volume + volumeMount cho file policy và thư mục log

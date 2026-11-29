@@ -1,29 +1,28 @@
-# YAML Skeletons
+# CKS YAML / config skeletons
 
-All YAML templates are now in [`../TEMPLATES.md`](../TEMPLATES.md) for easy browsing with collapsible sections.
+Mẫu để copy nhanh khi thi CKS. Trong phòng thi chỉ mở được docs cho phép (kubernetes.io, falco.org, trivy…), nên các file này dùng để **luyện gõ thuộc**, không phải để mở lúc thi.
 
-Individual `.yaml` files remain here for direct reference, but the recommended approach is:
+Sinh bằng lệnh trước khi copy mẫu: `k run x --image=nginx $do`, `k create role/rolebinding/clusterrole/secret tls ... $do`, `k create sa x`.
 
-**Use collapsible templates in [`../TEMPLATES.md`](../TEMPLATES.md) for quick copy-paste.**
+| File | Domain | Nội dung |
+|---|---|---|
+| `networkpolicy.yaml` | 1 | default-deny, allow AND/OR, DNS egress, chặn metadata 169.254.169.254 |
+| `ingress.yaml`, `configmap-secret.yaml` | 1, 4 | Ingress TLS, Secret `kubernetes.io/tls`, mount secret dạng volume |
+| `service.yaml`, `pod.yaml`, `deployment.yaml` | chung | khuôn cơ bản (deployment đã hardened) |
+| `rbac.yaml`, `clusterrole.yaml`, `serviceaccount.yaml` | 2 | least-privilege, `resourceNames`, `automountServiceAccountToken` |
+| `apparmor-profile.txt` | 3 | profile AppArmor + lệnh load/verify |
+| `seccomp-profile.json` | 3 | profile seccomp (blacklist/whitelist) |
+| `securitycontext.yaml` | 3, 4 | Pod đạt PSS restricted: drop ALL, non-root, seccomp, appArmor |
+| `namespace-psa.yaml` | 4 | label Pod Security Admission |
+| `gatekeeper.yaml` | 4, 5 | ConstraintTemplate + Constraint (allowed repos / latest tag) |
+| `validatingadmissionpolicy.yaml` | 4 | CEL thay Gatekeeper |
+| `istio-peerauthentication.yaml` | 4 | mTLS STRICT |
+| `imagepolicywebhook.yaml` | 5 | AdmissionConfiguration + kubeconfig webhook |
+| `falco-rules.yaml` | 6 | list/macro/rule, override |
+| `audit-policy.yaml` | 6 | audit Policy các mức level |
+| `encryption-config.yaml` | 6 | EncryptionConfiguration aescbc + identity |
+| `runtimeclass.yaml` | 6 | RuntimeClass gVisor + Pod |
 
-## Exam Strategy
+Ghi chú seccomp: đặt file tại `/var/lib/kubelet/seccomp/profiles/<tên>.json` trên node chạy pod; pod dùng `seccompProfile: {type: Localhost, localhostProfile: profiles/<tên>.json}`. Whitelist = `defaultAction: SCMP_ACT_ERRNO` + liệt kê syscall `SCMP_ACT_ALLOW`; `SCMP_ACT_LOG` để debug.
 
-**Generate with imperative commands first (faster, fewer typos):**
-
-```bash
-k run my-pod --image=nginx --dry-run=client -o yaml
-k create deployment my-dep --image=nginx --replicas=3 --dry-run=client -o yaml
-k expose deployment my-dep --port=80 --dry-run=client -o yaml
-k create job my-job --image=busybox --dry-run=client -o yaml -- sh -c "echo done"
-k create cronjob my-cron --image=busybox --schedule="*/5 * * * *" --dry-run=client -o yaml -- sh -c "date"
-```
-
-**Copy templates from [`../TEMPLATES.md`](../TEMPLATES.md) when imperative commands don't exist:**
-- NetworkPolicy
-- PersistentVolume / PersistentVolumeClaim
-- RBAC (Role, RoleBinding, ClusterRole)
-- StorageClass
-- Ingress
-- SecurityContext
-
-See [`../TEMPLATES.md`](../TEMPLATES.md) for all templates in one place.
+Nhiều file `.yaml` chứa nhiều tài liệu (`---`) nên không `yaml.safe_load` được một lần (script `scripts/validate-exercise-structure.sh` dùng `safe_load` cho từng file skeleton, có thể báo lỗi giả với các file này).

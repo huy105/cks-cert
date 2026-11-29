@@ -6,10 +6,7 @@ metadata:
 rules:
 - apiGroups: [""]
   resources: ["nodes"]
-  verbs: ["get", "watch", "list"]
-- apiGroups: [""]
-  resources: ["pods"]
-  verbs: ["get", "watch", "list"]
+  verbs: ["get", "list", "watch"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
@@ -23,3 +20,5 @@ roleRef:
   kind: ClusterRole
   name: node-reader
   apiGroup: rbac.authorization.k8s.io
+# ClusterRole + RoleBinding (trong 1 ns) = quyền của ClusterRole nhưng chỉ trong ns đó
+# Tìm binding nguy hiểm: kubectl get clusterrolebinding -o wide | grep cluster-admin
