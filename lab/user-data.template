@@ -1,0 +1,15 @@
+#cloud-config
+# Thay __SSH_PUBKEY__ bằng nội dung ~/cks-lab/id_cks.pub
+users:
+  - name: cks
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    shell: /bin/bash
+    lock_passwd: false
+    plain_text_passwd: cks
+    ssh_authorized_keys:
+      - __SSH_PUBKEY__
+ssh_pwauth: true
+package_update: true
+packages: [qemu-guest-agent, jq, curl, git, openssl, ca-certificates]
+runcmd:
+  - systemctl enable --now qemu-guest-agent
