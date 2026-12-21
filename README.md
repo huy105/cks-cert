@@ -379,10 +379,33 @@ profile k8s-deny-write flags=(attach_disconnected) {
 ```
 Cú pháp cốt lõi cần nhớ: mỗi dòng kết thúc bằng dấu `,`; `deny` đứng trước để chặn; quyền file gồm `r` (read) `w` (write) `x`/`ux`/`Px` (execute); `**` = đệ quy mọi file con, `*` = 1 cấp.
 
-```bash
-apparmor_parser -q /etc/apparmor.d/k8s-deny-write   # load profile trên node
-aa-status                                            # xem danh sách profile đã load + enforce/complain
+**Cấu trúc profile:** `#include <tunables/global>` (NGOÀI `{}`, đầu file) → `profile <tên> flags=(attach_disconnected) {` → `#include <abstractions/base>` (TRONG `{}`) → các rule → `}`.
+- Thiếu `#include <tunables/global>` → `apparmor_parser` báo `Found reference to variable HOMEDIRS, but is never declared`.
+- `attach_disconnected` cần cho container (path nằm trong mount namespace khác).
+- Tên sau từ khóa `profile` mới là tên dùng trong pod (`localhostProfile`), KHÔNG phải tên file.
+
+**Các loại rule:**
 ```
+file,                       # cho phép mọi thao tác file
+/data/** rw,                # đọc + ghi đệ quy
+/usr/bin/** ix,             # thực thi, kế thừa profile
+deny /etc/shadow r,         # chặn tường minh
+network,                    # mọi network | network inet tcp, | deny network raw,
+capability,                 # mọi capability | capability net_bind_service, | deny capability sys_admin,
+```
+- Quyền file: `r` read, `w` write, `a` append, `x` execute (`ix`/`px`/`ux`), `m` mmap-exec, `l` link, `k` lock.
+- Glob: `*` 1 cấp (không đệ quy), `**` đệ quy, `?` 1 ký tự, `{a,b}` lựa chọn.
+- **`deny` luôn thắng `allow`** → blacklist: `file,` rồi `deny /tmp/** w,`. Whitelist: bỏ `file,`, chỉ liệt kê rule được phép (an toàn hơn nhưng dễ vỡ app).
+- Bẫy: viết `/tmp/** w,` (thiếu `deny`) = CHO PHÉP ghi; `/tmp/*` chỉ chặn 1 cấp; thiếu dấu `,` cuối rule → parser lỗi.
+
+**`/etc/apparmor.d/` vs AppArmor:** AppArmor = module trong kernel; `/etc/apparmor.d/` chỉ là thư mục chứa file profile text (kèm `tunables/`, `abstractions/` cho `#include`). Chỉ viết file thì CHƯA có hiệu lực — phải `apparmor_parser -r` để nạp vào kernel. Pod chỉ xét profile đã load (`aa-status`), không đọc thư mục. Giữ file ở `/etc/apparmor.d/` để tự load lại sau reboot.
+
+```bash
+apparmor_parser -r /etc/apparmor.d/k8s-deny-write   # load/replace profile trên node (-R = gỡ). Phải load TRƯỚC khi tạo pod, trên ĐÚNG node chạy pod
+aa-status | grep k8s-deny-write                      # xem profile đã load + enforce/complain
+dmesg | grep -i apparmor                             # xem lý do bị chặn (DENIED)
+```
+Chế độ: enforce (mặc định, chặn thật) | complain (`flags=(complain)`, chỉ log, dùng debug).
 Gắn vào pod bằng annotation (chuẩn cũ, vẫn ra trong đề) hoặc field `securityContext.appArmorProfile` (K8s 1.30+):
 ```yaml
 metadata:
