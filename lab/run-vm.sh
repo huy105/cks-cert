@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Boot cks-lab VM headless (HVF). SSH: ssh -p 2222 -i ~/cks-lab/id_cks cks@127.0.0.1
-cd ~/cks-lab/vm
+# Boot cks-lab VM headless (HVF). SSH: ssh -p 2222 -i <repo>/images/id_cks cks@127.0.0.1
+IMG="$(cd "$(dirname "$0")/../../images" && pwd)"
+cd "$IMG/vm"
 exec qemu-system-aarch64 -machine virt,highmem=on -accel hvf -cpu host -smp 4 -m 4096 \
  -bios "$(brew --prefix)/share/qemu/edk2-aarch64-code.fd" \
  -drive if=virtio,file=disk.qcow2,format=qcow2 \
