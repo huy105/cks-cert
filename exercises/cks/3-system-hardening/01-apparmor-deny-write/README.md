@@ -39,6 +39,7 @@ profile k8s-deny-write flags=(attach_disconnected) {
   file,
   network,
   capability,
+  signal (receive) peer=runc,
   deny /tmp/** w,
 }
 EOF
@@ -65,5 +66,5 @@ spec:
 ```
 (Cách cũ: annotation `container.apparmor.security.beta.kubernetes.io/app: localhost/k8s-deny-write`.)
 
-Bẫy: tên trong `localhostProfile` là tên khai báo sau từ khóa `profile` trong file, KHÔNG phải tên file; quên `nodeName`/profile chưa load trên node chạy pod thì pod không start; thiếu dấu `,` thì `apparmor_parser` báo lỗi.
+Bẫy: thiếu `signal (receive) peer=runc,` thì pod chạy bình thường nhưng KHÔNG xoá được (kẹt `Terminating`, kernel log `DENIED operation="signal"`) trên node Ubuntu 22.04+/24.04, vì runc cũng bị AppArmor confine; tên trong `localhostProfile` là tên khai báo sau từ khóa `profile` trong file, KHÔNG phải tên file; quên `nodeName`/profile chưa load trên node chạy pod thì pod không start; thiếu dấu `,` thì `apparmor_parser` báo lỗi.
 </details>

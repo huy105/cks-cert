@@ -6,7 +6,12 @@ command -v kubectl >/dev/null || { echo "[SKIP] kubectl not found"; exit 0; }
 
 NODE=$(kubectl get ns "$NS" -o jsonpath='{.metadata.annotations.cks-node}' 2>/dev/null)
 if [ -n "$NODE" ]; then
-  kubectl -n "$NS" delete pod secure-app --ignore-not-found --wait=true >/dev/null 2>&1
+  # Ubuntu 24.04 chạy runc dưới profile "runc": profile của thí sinh thường thiếu quyền nhận signal
+  # từ runc nên pod kẹt Terminating (DENIED operation="signal"). Bổ sung rule + nạp lại trước khi xoá pod.
+  if kubectl -n "$NS" get pod "$HELPER" >/dev/null 2>&1; then
+    kubectl -n "$NS" exec "$HELPER" -- chroot /host sh -c 'f=/etc/apparmor.d/k8s-deny-write; [ -f "$f" ] && ! grep -q "signal" "$f" && sed -i "/^profile k8s-deny-write/a\\  signal (receive) peer=runc," "$f" && apparmor_parser -r -q "$f"; true' >/dev/null 2>&1
+  fi
+  kubectl -n "$NS" delete pod secure-app --ignore-not-found --wait=true --timeout=90s >/dev/null 2>&1
   if kubectl -n "$NS" get pod "$HELPER" >/dev/null 2>&1; then
     kubectl -n "$NS" exec "$HELPER" -- chroot /host sh -c 'echo -n k8s-deny-write > /sys/kernel/security/apparmor/.remove 2>/dev/null; rm -f /etc/apparmor.d/k8s-deny-write; true' >/dev/null 2>&1
   else
