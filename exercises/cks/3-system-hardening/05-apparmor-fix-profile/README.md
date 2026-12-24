@@ -52,5 +52,7 @@ cat /sys/kernel/security/apparmor/profiles | grep k8s-no-net
 kubectl -n cks-305 delete pod broken-app
 kubectl apply -f ~/cks-305/broken-app.yaml
 ```
+`abi <abi/3.0>,` khai báo ABI (bộ tính năng policy) mà profile được viết theo, để `apparmor_parser` biên dịch đúng định dạng kernel hiểu; file ABI nằm ở `/etc/apparmor.d/abi/`. Không khai báo thì parser dùng ABI mặc định (4.0, cần `network_v9`), kernel chỉ có `network_v8` sẽ bỏ qua rule network mà không báo lỗi.
+
 Bẫy: trên node Ubuntu 24.04 (kernel chỉ có `network_v8`) thiếu dòng `abi <abi/3.0>,` ở đầu file thì profile load OK, pod Running nhưng rule `deny network inet stream` KHÔNG được enforce (pod vẫn nối được mạng, kernel log không có DENIED); thiếu `signal (receive) peer=runc,` thì pod kẹt `Terminating` khi xoá (`DENIED operation="signal"`). Pod gắn `nodeName` bị kubelet từ chối vĩnh viễn (Failed) khi profile chưa load; load xong vẫn phải xoá và tạo lại pod. `deny` đặt trước/sau `network,` đều được vì deny luôn thắng.
 </details>
