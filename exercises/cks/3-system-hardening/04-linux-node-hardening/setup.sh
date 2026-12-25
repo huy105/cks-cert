@@ -63,7 +63,7 @@ cp busybox bin/readme-tool; chmod 755 bin/readme-tool
 printf "fake-key\n" > pki/apiserver.key; printf "fake-key\n" > pki/etcd.key
 printf "fake-crt\n" > pki/ca.crt
 chmod 666 pki/*.key; chmod 644 pki/ca.crt; chown 65534:65534 pki/*.key
-chown root:root pki/ca.crt bin/*'
+chown root:root pki/ca.crt'
 
 # service thừa
 nx 'cat > /etc/systemd/system/cks-legacy-ftp.service <<EOF
